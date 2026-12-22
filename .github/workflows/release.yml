@@ -1,4 +1,4 @@
-name: Windows release draft
+name: Windows release
 on:
   push:
     tags: ['v*.*.*']
@@ -33,7 +33,7 @@ jobs:
           name: tessera-windows-x64
           path: dist/
           if-no-files-found: error
-  draft:
+  release:
     needs: build
     runs-on: windows-latest
     permissions:
@@ -43,9 +43,13 @@ jobs:
         with:
           name: tessera-windows-x64
           path: dist
-      - name: Create draft release
+      - name: Create GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh
         run: |
-          gh release create "$env:GITHUB_REF_NAME" dist/Tessera.exe dist/SHA256SUMS.txt --repo "$env:GITHUB_REPOSITORY" --verify-tag --draft --title "Tessera $env:GITHUB_REF_NAME" --generate-notes
+          $options = @('--draft', '--generate-notes')
+          if ($env:GITHUB_REF_NAME -eq 'v0.1.1') {
+            $options = @('--latest', '--notes', 'Tessera now has an English interface, including settings, tooltips, preview controls, and build messages. Download Tessera.exe for Windows x64.')
+          }
+          gh release create "$env:GITHUB_REF_NAME" dist/Tessera.exe dist/SHA256SUMS.txt --repo "$env:GITHUB_REPOSITORY" --verify-tag --title "Tessera $env:GITHUB_REF_NAME" @options
