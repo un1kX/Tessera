@@ -1,6 +1,6 @@
 [package]
 name = "tessera"
-version = "0.1.1"
+version = "0.1.2"
 edition = "2024"
 description = "A Starlark editor and 3D schematic builder for Minecraft Java Edition"
 publish = false
@@ -16,6 +16,9 @@ starlark = "0.12"
 zip = { version = "2.2", default-features = false, features = ["deflate"] }
 thiserror = "1.0.69"
 serde_json = "1"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61.2", features = ["Win32_System_Console"] }
 
 [target.'cfg(windows)'.build-dependencies]
 winresource = { version = "0.1.34", default-features = false }

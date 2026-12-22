@@ -3783,7 +3783,7 @@ dependencies = [
 
 [[package]]
 name = "tessera"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "allocative",
  "anyhow",
@@ -3794,6 +3794,7 @@ dependencies = [
  "serde_json",
  "starlark",
  "thiserror 1.0.69",
+ "windows-sys 0.61.2",
  "winresource",
  "zip",
 ]

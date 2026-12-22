@@ -1,3 +1,5 @@
+#![cfg_attr(all(windows, not(test)), windows_subsystem = "windows")]
+
 mod core;
 mod script;
 mod ui;
@@ -18,6 +20,13 @@ fn icon() -> egui::IconData {
 
 fn main() -> eframe::Result<()> {
     if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--build")) {
+        #[cfg(windows)]
+        {
+            use windows_sys::Win32::System::Console::{ATTACH_PARENT_PROCESS, AttachConsole};
+            // Reuse the calling terminal for CLI output without opening a new window.
+            // SAFETY: ATTACH_PARENT_PROCESS is a valid process selector, no pointers involved.
+            unsafe { AttachConsole(ATTACH_PARENT_PROCESS) };
+        }
         if let Err(error) = build_file() {
             eprintln!("{error}");
             std::process::exit(1);
