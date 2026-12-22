@@ -124,7 +124,7 @@ impl TesseraApp {
             log: Vec::new(),
             font_size: 14.,
             layout: 1,
-            status: "Готово".to_string(),
+            status: "Ready".to_string(),
             validation_errors: Vec::new(),
             last_build_summary: String::new(),
             is_error: false,
@@ -241,11 +241,11 @@ impl TesseraApp {
                 self.texture_source = Some(path);
                 self.camera.use_textures = true;
                 self.rebuild_mesh();
-                self.status = format!("Загружено текстур Minecraft — {count}");
+                self.status = format!("Loaded {count} Minecraft textures");
                 self.is_error = false;
             }
             Err(e) => {
-                self.status = format!("Ошибка загрузки текстур: {e}");
+                self.status = format!("Could not load textures: {e}");
                 self.is_error = true;
             }
         }
@@ -318,7 +318,8 @@ impl TesseraApp {
                     self.compile_rx = None;
                     self.progress_rx = None;
                     self.compile_progress = 0.0;
-                    self.status = "Код изменился во время сборки. Нажмите Ctrl+Enter".to_string();
+                    self.status =
+                        "Script changed during the build. Press Ctrl+Enter to rebuild.".to_string();
                     self.is_error = false;
                     ctx.request_repaint();
                     return;
@@ -335,17 +336,18 @@ impl TesseraApp {
                 self.progress_rx = None;
                 self.compile_progress = 1.0;
                 self.fade_start = Some(Instant::now());
-                self.last_build_summary = format!("{dims}   ·   {blocks} блоков");
+                self.last_build_summary = format!("{dims}   ·   {blocks} blocks");
 
                 self.log = logs;
                 self.validation_errors = validation_errors;
-                self.status = format!("Собрано за {:.0} мс", elapsed.as_secs_f64() * 1000.);
+                self.status = format!("Built in {:.0} ms", elapsed.as_secs_f64() * 1000.);
                 self.is_error = false;
                 ctx.request_repaint();
             }
             Ok(CompileMsg::Err { revision, message }) => {
                 if revision != self.code_revision {
-                    self.status = "Код изменился во время сборки. Нажмите Ctrl+Enter".to_string();
+                    self.status =
+                        "Script changed during the build. Press Ctrl+Enter to rebuild.".to_string();
                     self.is_error = false;
                 } else {
                     self.status = message;
@@ -371,7 +373,7 @@ impl TesseraApp {
 
     fn export(&mut self) {
         if self.built_revision != Some(self.code_revision) {
-            self.status = "Сначала соберите текущий код (Ctrl+Enter)".into();
+            self.status = "Build the current script first (Ctrl+Enter)".into();
             self.is_error = true;
             return;
         }
@@ -404,7 +406,7 @@ impl TesseraApp {
         match export_schem(grid, &path, self.data_version, self.format) {
             Ok(stats) => {
                 self.status = format!(
-                    "Сохранено {} · {}×{}×{} · {} блоков ({} состояний)",
+                    "Saved {} · {}×{}×{} · {} blocks ({} block states)",
                     path.display(),
                     stats.width,
                     stats.height,
@@ -415,7 +417,7 @@ impl TesseraApp {
                 self.is_error = false;
             }
             Err(e) => {
-                self.status = format!("Ошибка экспорта: {e}");
+                self.status = format!("Export failed: {e}");
                 self.is_error = true;
             }
         }
@@ -440,17 +442,17 @@ impl TesseraApp {
                             |ui| {
                                 ui.spacing_mut().item_spacing.x = 9.;
                                 ui.strong("Starlark");
-                                ui.colored_label(MUTED_TEXT, format!("{line_count} строк"));
+                                ui.colored_label(MUTED_TEXT, if line_count == 1 { "1 line".to_owned() } else {format!("{line_count} lines")});
                                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                                     if ui
-                                        .small_button("Копировать промпт")
+                                        .small_button("Copy prompt")
                                         .on_hover_text(
-                                            "Инструкция для генерации кода под Java 26.4",
+                                            "Copy instructions for generating Starlark scripts for Minecraft Java 26.4",
                                         )
                                         .clicked()
                                     {
                                         ui.ctx().copy_text(prompt::SYSTEM_PROMPT.to_owned());
-                                        self.status = "Промпт скопирован".into();
+                                        self.status = "Prompt copied to clipboard".into();
                                     }
                                 });
                             },
@@ -567,13 +569,11 @@ impl TesseraApp {
                                     ui.colored_label(MUTED_TEXT, &self.last_build_summary);
                                 }
                                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                                    if ui.small_button("Сбросить вид").clicked() {
+                                    if ui.small_button("Reset view").clicked() {
                                         self.reset_view();
                                     }
                                     if width > 520.
-                                        && ui
-                                            .checkbox(&mut self.camera.show_grid, "Сетка")
-                                            .changed()
+                                        && ui.checkbox(&mut self.camera.show_grid, "Grid").changed()
                                     {
                                         self.save_config();
                                     }

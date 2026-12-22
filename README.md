@@ -15,7 +15,7 @@ A single script can shape terrain, find a dry building site, raise a house, furn
 3. Change `floors=3` to `floors=2` in the eastern house definition. Press **Ctrl+Enter** to rebuild.
 4. Inspect the result, check the build log for warnings, then press **Ctrl+S** to export.
 
-The interface is currently in Russian. Under **Настройки → Экспорт** (Settings → Export), choose a filename, format, and optional WorldEdit folder. If you leave the folder unset, Tessera asks where to save each export.
+Under **Settings → Export**, choose a filename, format, and optional WorldEdit folder. If you leave the folder unset, Tessera asks where to save each export.
 
 > **Save your script separately.** Ctrl+S exports the schematic. Each scene keeps its own draft in memory until you close the app. Copy any code you want to keep into a UTF-8 `.star` file.
 
@@ -27,13 +27,13 @@ The interface is currently in Russian. Under **Настройки → Экспо
 | Pan | Right-drag or middle-drag |
 | Zoom | Mouse wheel |
 | Reset the camera | Double-click the preview |
-| Switch layout | **Код** (Code), **Вместе** (Split), or **3D** |
+| Switch layout | **Code**, **Split**, or **3D** |
 
-For textured previews, open **Настройки → Предпросмотр** (Settings → Preview) and select your Minecraft 26.4 client JAR. Tessera reads block models and textures locally. You can also load a resource pack ZIP or a folder of PNG textures. PNG folders use simplified geometry.
+For textured previews, open **Settings → Preview** and select your Minecraft 26.4 client JAR. Tessera reads block models and textures locally. You can also load a resource pack ZIP or a folder of PNG textures. PNG folders use simplified geometry.
 
 ## Your first script
 
-Select **Чистый лист** (Blank), paste the script below, and press **Ctrl+Enter**.
+Select **Blank**, paste the script below, and press **Ctrl+Enter**.
 
 ```python
 terrain(-16, -16, 32, 32, base_y=2, amp=1.5, seed=19)
@@ -53,7 +53,7 @@ The house can shift up to two blocks along each horizontal axis to find a suitab
 
 ### Using an AI assistant
 
-Click **Копировать промпт** (Copy prompt) and paste the instructions into an AI assistant along with your build description. Review the generated Starlark, then paste it into Tessera. You can also read the [prompt and scripting reference](src/script/prompts/architect.txt) directly.
+Click **Copy prompt** and paste the instructions into an AI assistant along with your build description. Review the generated Starlark, then paste it into Tessera. You can also read the [prompt and scripting reference](src/script/prompts/architect.txt) directly.
 
 Run only scripts you trust. Large loops and scenes can consume substantial memory. The validator checks block states and common construction problems, but you should still inspect the build in Minecraft.
 

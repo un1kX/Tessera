@@ -959,7 +959,7 @@ pub fn draw_preview(
         painter.text(
             rect.center(),
             egui::Align2::CENTER_CENTER,
-            "Соберите схему с помощью Ctrl+Enter",
+            "Press Ctrl+Enter to build a schematic",
             FontId::monospace(13.5),
             Color32::from_rgb(128, 134, 146),
         );
@@ -1028,12 +1028,12 @@ pub fn draw_preview(
             }
         }
         let tex_tag = if atlas.lookup.count > 0 && cam.use_textures {
-            format!("Текстуры ({})", atlas.lookup.count)
+            format!("Textures ({})", atlas.lookup.count)
         } else {
-            "Цвета".to_string()
+            "Solid colors".to_string()
         };
         let hud = format!(
-            "ЛКМ  поворот   ·   ПКМ  сдвиг   ·   Колесо  масштаб   ·   {}   ·   {} граней",
+            "Left drag to orbit   ·   Right drag to pan   ·   Scroll to zoom   ·   {}   ·   {} faces",
             tex_tag,
             projected.len()
         );
@@ -1043,7 +1043,7 @@ pub fn draw_preview(
             if rect.width() > 610. {
                 hud
             } else {
-                "ЛКМ  поворот   ·   ПКМ  сдвиг".into()
+                "Left drag to orbit   ·   Right drag to pan".into()
             },
             FontId::monospace(11.0),
             Color32::from_rgb(134, 140, 152),
@@ -1099,7 +1099,7 @@ pub fn draw_preview(
             );
         }
 
-        let pct_text = format!("Сборка {}%", (pct * 100.0) as i32);
+        let pct_text = format!("Building {}%", (pct * 100.0) as i32);
         painter.text(
             Pos2::new(pill.center().x, pill.center().y - 3.0),
             egui::Align2::CENTER_CENTER,

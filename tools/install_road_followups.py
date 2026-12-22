@@ -19,7 +19,7 @@ def replace_once(source: str, old: str, new: str, label: str) -> str:
     count = source.count(old)
     if count != 1:
         raise RuntimeError(
-            f"Не удалось применить '{label}': ожидалось 1 совпадение, найдено {count}."
+            f"Could not apply '{label}': expected one match, found {count}."
         )
     return source.replace(old, new, 1)
 
@@ -28,7 +28,7 @@ def replace_regex_once(source: str, pattern: str, replacement: str, label: str) 
     updated, count = re.subn(pattern, replacement, source, count=1, flags=re.MULTILINE | re.DOTALL)
     if count != 1:
         raise RuntimeError(
-            f"Не удалось применить '{label}': регулярное выражение нашло {count} совпадений."
+            f"Could not apply '{label}': the regular expression matched {count} times."
         )
     return updated
 
@@ -36,10 +36,10 @@ def replace_regex_once(source: str, pattern: str, replacement: str, label: str) 
 def replace_fn_slice(source: str, start_marker: str, end_marker: str, replacement: str, label: str) -> str:
     start = source.find(start_marker)
     if start < 0:
-        raise RuntimeError(f"Не найдена функция для изменения: {label}.")
+        raise RuntimeError(f"Could not find the function to patch for {label}.")
     end = source.find(end_marker, start + len(start_marker))
     if end < 0:
-        raise RuntimeError(f"Не найден конец функции для изменения: {label}.")
+        raise RuntimeError(f"Could not find the end of the function for {label}.")
     return source[:start] + replacement + source[end:]
 
 
@@ -62,7 +62,7 @@ def patch_connection(source: str) -> str:
         Ok(())
     }
 '''
-    source = replace_once(source, anchor, addition, "добавление обновления позиции порта")
+    source = replace_once(source, anchor, addition, "add port position updates")
     source += r'''
 
 #[cfg(test)]
@@ -231,13 +231,13 @@ pub fn bridge_surface_y(
         .map(|deck_y| deck_y.saturating_sub(1))
 }
 '''
-    source = replace_regex_once(source, impl_pattern, new_impl, "водонепроницаемый адаптер RoadWorld")
+    source = replace_regex_once(source, impl_pattern, new_impl, "prevent routing through water in the RoadWorld adapter")
 
     source = replace_once(
         source,
         "    let mut built_cells = 0usize;\n    let mut built_positions: BTreeSet<(i32, i32)> = BTreeSet::new();",
         "    let mut built_cells = 0usize;\n    let mut existing_bridge_cells = 0usize;\n    let mut built_positions: BTreeSet<(i32, i32)> = BTreeSet::new();",
-        "учёт сохранённых блоков мостового настила",
+        "track preserved bridge deck blocks",
     )
 
     source = replace_regex_once(
@@ -259,14 +259,14 @@ pub fn bridge_surface_y(
         let Some(ground_y) = grid.height_at_opt(x, z) else {
             continue;
         };''',
-        "сохранение настила при построении маршрута поверх моста",
+        "preserve the deck when routing across a bridge",
     )
 
     source = replace_once(
         source,
         "    if built_cells == 0 {\n        return Err(PrimitiveError::EmptyRoadRoute);\n    }",
         "    if built_cells == 0 && existing_bridge_cells == 0 {\n        return Err(PrimitiveError::EmptyRoadRoute);\n    }",
-        "разрешение маршрута, полностью проходящего по готовому мосту",
+        "allow routes entirely on an existing bridge",
     )
 
     # Focused regression tests are appended as a separate test module.
@@ -362,7 +362,7 @@ impl RoadSegment {
         })
     }
 }'''
-    source = replace_once(source, old, new, "маркировка сегментов-мостов")
+    source = replace_once(source, old, new, "mark bridge segments")
 
     # Add a physical regression test for a branch attached to the middle of a bridge.
     source += r'''
@@ -456,7 +456,7 @@ def patch_network(source: str) -> str:
         source,
         '["road", "path", "route"]',
         '["road", "path", "route", "bridge"]',
-        "подключение мостов к Road Network",
+        "connect bridges to the road network",
     )
     source += r'''
 
@@ -584,7 +584,7 @@ def patch_dsl(source: str) -> str:
         "    fn remember_room_door(",
         "    fn route_facing(",
         room_door,
-        "разделение внутренних дверей и внешних входов",
+        "distinguish interior doors from exterior entrances",
     )
 
     bridge_fn = r'''fn bridge<'v>(
@@ -684,7 +684,7 @@ def patch_dsl(source: str) -> str:
         "fn bridge<'v>(",
         "fn vines<'v>(",
         bridge_fn,
-        "сохранение центральной линии моста как маршрута",
+        "register the bridge centerline as a route",
     )
 
     refresh_block = r'''    // Refresh ordinary route samples after all voxel post-processing. Bridge
@@ -727,21 +727,21 @@ def patch_dsl(source: str) -> str:
             source,
             "    postprocess::auto_connect(&mut state.grid);\n",
             "    postprocess::auto_connect(&mut state.grid);\n" + refresh_block,
-            "обновление высот центральных линий после postprocess",
+            "refresh centerline elevations after postprocessing",
         )
     return source
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Tessera road-network follow-up patch")
-    parser.add_argument("root", nargs="?", default=".", help="корень проекта Tessera")
+    parser.add_argument("root", nargs="?", default=".", help="Tessera project root")
     args = parser.parse_args()
     root = Path(args.root).resolve()
 
     paths = {key: root / value for key, value in FILES.items()}
     missing = [str(path.relative_to(root)) for path in paths.values() if not path.is_file()]
     if missing:
-        raise SystemExit("Не найдены необходимые файлы:\n  " + "\n  ".join(missing))
+        raise SystemExit("Missing required files:\n  " + "\n  ".join(missing))
 
     original = {key: path.read_text(encoding="utf-8") for key, path in paths.items()}
     updated = dict(original)
@@ -755,7 +755,7 @@ def main() -> None:
 
     changed = [key for key in paths if updated[key] != original[key]]
     if not changed:
-        print("Все три улучшения уже присутствуют. Изменений нет.")
+        print("All three updates are already installed. No files changed.")
         return
 
     backups: dict[str, Path] = {}
@@ -775,12 +775,12 @@ def main() -> None:
             paths[key].write_text(original[key], encoding="utf-8", newline="\n")
         raise
 
-    print("Tessera: применены улучшения дорожной сети.")
+    print("Tessera road network updates applied.")
     for key in changed:
-        print(f"Изменён: {paths[key].relative_to(root)}")
-        print(f"Резервная копия: {backups[key].name}")
-    print("Добавлено: внутренние двери отдельно от входов; маршруты по мостам; обновление высот дорог.")
-    print("Добавлены 7 регрессионных тестов: два для маршрута по мосту, по одному для его подключения по сети и к середине, два для внутренних дверей и один для обновления позиции порта.")
+        print(f"Updated: {paths[key].relative_to(root)}")
+        print(f"Backup: {backups[key].name}")
+    print("Interior doors are now separate from entrances. Roads can cross bridges and refresh their elevations.")
+    print("Added seven regression tests covering bridge routing, network and midspan connections, interior doors, and port position updates.")
 
 
 if __name__ == "__main__":

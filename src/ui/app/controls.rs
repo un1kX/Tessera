@@ -4,7 +4,7 @@ pub(super) const SCENES: [(&str, &str); 4] = [
     ("Frostfall", prompt::DEFAULT_SCRIPT),
     ("Village", prompt::VILLAGE_SCRIPT),
     ("Riverside", prompt::RIVERSIDE_SCRIPT),
-    ("Чистый лист", ""),
+    ("Blank", ""),
 ];
 
 impl TesseraApp {
@@ -35,7 +35,7 @@ impl TesseraApp {
         self.log.clear();
         self.is_error = false;
         self.reset_view();
-        self.status = "Введите код и нажмите Ctrl+Enter".into();
+        self.status = "Enter a script and press Ctrl+Enter to build".into();
         if !self.code.trim().is_empty() {
             self.start_compile();
         }
@@ -60,47 +60,43 @@ impl TesseraApp {
                             .width(134.)
                             .selected_text(SCENES[scene].0)
                             .show_ui(ui, |ui| {
-                                ui.weak("Схематики");
+                                ui.weak("Schematics");
                                 for (i, (title, _)) in SCENES.iter().enumerate() {
                                     ui.selectable_value(&mut scene, i, *title);
                                 }
                             })
                             .response
-                            .on_hover_text("Черновики сохраняются до закрытия приложения");
+                            .on_hover_text("Drafts are kept until you close Tessera");
                     });
                     self.switch_scene(scene);
                     if ui.available_width() > 660. {
                         ui.separator();
-                        for (n, title) in ["Код", "Вместе", "3D"].iter().enumerate() {
+                        for (n, title) in ["Code", "Split", "3D"].iter().enumerate() {
                             ui.selectable_value(&mut self.layout, n, *title);
                         }
                     } else {
-                        ui.menu_button("Вид", |ui| {
-                            for (n, title) in ["Код", "Вместе", "3D"].iter().enumerate() {
+                        ui.menu_button("View", |ui| {
+                            for (n, title) in ["Code", "Split", "3D"].iter().enumerate() {
                                 ui.selectable_value(&mut self.layout, n, *title);
                             }
                         });
                     }
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        if ui.button("Настройки").clicked() {
+                        if ui.button("Settings").clicked() {
                             self.show_settings = !self.show_settings;
                         }
                         if ui
                             .add_enabled(
                                 self.built_revision == Some(self.code_revision),
-                                Button::new("Экспорт .schem"),
+                                Button::new("Export .schem"),
                             )
                             .on_hover_text("Ctrl+S")
-                            .on_disabled_hover_text("Сначала соберите код")
+                            .on_disabled_hover_text("Build the current script first")
                             .clicked()
                         {
                             self.export();
                         }
-                        let title = if busy {
-                            "Сборка…"
-                        } else {
-                            "Собрать"
-                        };
+                        let title = if busy { "Building…" } else { "Build" };
                         if ui
                             .add_enabled(
                                 !busy,
@@ -122,12 +118,12 @@ impl TesseraApp {
             return;
         }
         let mut open = true;
-        egui::Window::new("Настройки").open(&mut open).collapsible(false).resizable(false)
+        egui::Window::new("Settings").open(&mut open).collapsible(false).resizable(false)
             .default_size([480.,320.]).anchor(egui::Align2::CENTER_CENTER,[0.,0.]).show(ctx,|ui|{
                 ui.set_width(470.);
                 ui.spacing_mut().item_spacing.y=9.;
                 ui.horizontal(|ui|{
-                    for (i,t) in ["Экспорт","Предпросмотр","Редактор"].iter().enumerate(){
+                    for (i,t) in ["Export","Preview","Editor"].iter().enumerate(){
                         ui.selectable_value(&mut self.settings_tab,i,*t);
                     }
                 });
@@ -135,23 +131,23 @@ impl TesseraApp {
                 let mut changed=false;
                 match self.settings_tab {
                     0=>{
-                        ui.label("Имя файла");
+                        ui.label("File name");
                         ui.horizontal(|ui|{
                             changed|=ui.text_edit_singleline(&mut self.schem_name).changed();
                             ui.weak(".schem");
                         });
                         ui.add_space(6.);
-                        ui.label("Папка WorldEdit");
-                        ui.weak(self.export_dir.as_ref().map(|p|p.display().to_string()).unwrap_or_else(||"Выбирать при каждом экспорте".into()));
+                        ui.label("WorldEdit folder");
+                        ui.weak(self.export_dir.as_ref().map(|p|p.display().to_string()).unwrap_or_else(||"Ask where to save each time".into()));
                         ui.horizontal(|ui|{
-                            if ui.button("Выбрать папку…").clicked(){
+                            if ui.button("Choose folder…").clicked(){
                                 if let Some(dir)=rfd::FileDialog::new().pick_folder(){self.export_dir=Some(dir);changed=true;}
                             }
-                            if self.export_dir.is_some() && ui.button("Сбросить").clicked(){self.export_dir=None;changed=true;}
+                            if self.export_dir.is_some() && ui.button("Reset").clicked(){self.export_dir=None;changed=true;}
                         });
                         ui.separator();
                         ui.horizontal(|ui|{
-                            ui.label("Формат");
+                            ui.label("Format");
                             changed|=ui.radio_value(&mut self.format,SchemFormat::SpongeV3,"Sponge v3").changed();
                             changed|=ui.radio_value(&mut self.format,SchemFormat::SpongeV2,"Sponge v2").changed();
                         });
@@ -162,38 +158,38 @@ impl TesseraApp {
                         });
                     }
                     1=>{
-                        changed|=ui.checkbox(&mut self.camera.show_grid,"Сетка").changed();
-                        changed|=ui.checkbox(&mut self.camera.show_edges,"Контуры граней").changed();
+                        changed|=ui.checkbox(&mut self.camera.show_grid,"Grid").changed();
+                        changed|=ui.checkbox(&mut self.camera.show_edges,"Show edges").changed();
                         ui.separator();
-                        ui.label(format!("Текстуры и модели   ·   {} текстур",self.atlas.lookup.count));
+                        ui.label(format!("Textures and models   ·   {} textures",self.atlas.lookup.count));
                         if let Some(path)=&self.texture_source{ui.weak(path.display().to_string());}
                         ui.add_enabled_ui(self.compile_rx.is_none(),|ui|{
-                            if ui.add_enabled(self.atlas.lookup.count>0,egui::Checkbox::new(&mut self.camera.use_textures,"Показывать текстуры")).changed(){
+                            if ui.add_enabled(self.atlas.lookup.count>0,egui::Checkbox::new(&mut self.camera.use_textures,"Show textures")).changed(){
                                 self.rebuild_mesh();changed=true;
                             }
                             ui.horizontal(|ui|{
-                                if ui.button("Клиент или ресурспак…").clicked(){
+                                if ui.button("Client JAR or resource pack…").clicked(){
                                     if let Some(p)=rfd::FileDialog::new().add_filter("Minecraft",&["jar","zip"]).pick_file(){self.try_load_textures(ctx,p);changed=true;}
                                 }
-                                if ui.button("Папка PNG…").clicked(){
+                                if ui.button("PNG folder…").clicked(){
                                     if let Some(p)=rfd::FileDialog::new().pick_folder(){self.try_load_textures(ctx,p);changed=true;}
                                 }
                             });
                         });
-                        ui.weak("Для точной формы декора выберите JAR клиента. Папка PNG содержит только текстуры.");
+                        ui.weak("Choose a client JAR to load block models. PNG folders provide textures only.");
                     }
                     _=>{
-                        changed|=ui.add(egui::Slider::new(&mut self.font_size,11.0..=22.0).text("Размер шрифта").step_by(1.)).changed();
-                        changed|=ui.add(egui::Slider::new(&mut self.split_ratio,0.2..=0.8).text("Доля редактора")).changed();
+                        changed|=ui.add(egui::Slider::new(&mut self.font_size,11.0..=22.0).text("Font size").step_by(1.)).changed();
+                        changed|=ui.add(egui::Slider::new(&mut self.split_ratio,0.2..=0.8).text("Editor width")).changed();
                         ui.separator();
-                        ui.label("Ctrl+Enter     Собрать схему");
-                        ui.label("Ctrl+S             Экспортировать .schem");
-                        ui.weak("Переключение схем сохраняет правки в памяти до выхода из программы.");
+                        ui.label("Ctrl+Enter     Build schematic");
+                        ui.label("Ctrl+S             Export .schem");
+                        ui.weak("You can switch scenes without losing edits. Drafts are cleared when you quit.");
                     }
                 }
                 if changed{self.save_config();}
                 ui.separator();
-                ui.horizontal(|ui|{ui.with_layout(Layout::right_to_left(Align::Center),|ui|{if ui.button("Готово").clicked(){self.show_settings=false;}});});
+                ui.horizontal(|ui|{ui.with_layout(Layout::right_to_left(Align::Center),|ui|{if ui.button("Done").clicked(){self.show_settings=false;}});});
             });
         self.show_settings &= open && !ctx.input(|i| i.key_pressed(egui::Key::Escape));
     }
@@ -220,11 +216,11 @@ impl TesseraApp {
                         },
                     );
                     let label = if busy {
-                        format!("Сборка {:.0}%", 100. * self.compile_progress)
+                        format!("Building {:.0}%", 100. * self.compile_progress)
                     } else if self.is_error {
-                        "Ошибка сборки или экспорта".into()
+                        "Operation failed. See the log for details.".into()
                     } else if stale && self.grid.is_some() {
-                        "Код изменён. Обновите сборку".into()
+                        "Script changed. Press Ctrl+Enter to rebuild.".into()
                     } else {
                         self.status.clone()
                     };
@@ -240,9 +236,9 @@ impl TesseraApp {
                             .selectable_label(
                                 self.show_log,
                                 if self.validation_errors.is_empty() {
-                                    "Журнал".into()
+                                    "Log".into()
                                 } else {
-                                    format!("Замечания  ·  {}", self.validation_errors.len())
+                                    format!("Warnings  ·  {}", self.validation_errors.len())
                                 },
                             )
                             .clicked()
@@ -257,7 +253,7 @@ impl TesseraApp {
                 });
                 if self.show_log || self.is_error {
                     ui.separator();
-                    if ui.small_button("Копировать отчёт").clicked() {
+                    if ui.small_button("Copy report").clicked() {
                         ctx.copy_text(format!(
                             "{}\n{}\n{}",
                             self.status,
