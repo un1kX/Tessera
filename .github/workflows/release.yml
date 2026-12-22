@@ -1,0 +1,51 @@
+name: Windows release draft
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check version and select stable Rust
+        shell: pwsh
+        run: |
+          rustup default stable
+          $version = (cargo metadata --locked --no-deps --format-version 1 | ConvertFrom-Json).packages[0].version
+          if ($env:GITHUB_REF_NAME -ne "v$version") { throw "Tag must match Cargo.toml" }
+      - run: cargo test --locked
+      - run: cargo build --release --locked
+      - name: Prepare Windows binary
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory dist
+          Copy-Item target/release/tessera.exe dist/Tessera.exe
+          $hash = (Get-FileHash dist/Tessera.exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  Tessera.exe" | Set-Content dist/SHA256SUMS.txt -Encoding ascii
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tessera-windows-x64
+          path: dist/
+          if-no-files-found: error
+  draft:
+    needs: build
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: tessera-windows-x64
+          path: dist
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          gh release create "$env:GITHUB_REF_NAME" dist/Tessera.exe dist/SHA256SUMS.txt --repo "$env:GITHUB_REPOSITORY" --verify-tag --draft --title "Tessera $env:GITHUB_REF_NAME" --generate-notes

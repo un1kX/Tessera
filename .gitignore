@@ -1,0 +1,13 @@
+/target
+/config/schemforge.cfg
+/schemforge.cfg
+/.idea/
+/config/*.cfg
+/tessera.cfg
+/schematics/*.schem
+/dist/
+*.jar
+.env
+.env.*
+*.pfx
+*.pem
