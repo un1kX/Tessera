@@ -1,53 +1,107 @@
-<img src="assets/tessera.png" width="88" alt="Tessera">
+<img src="assets/tessera.png" width="88" alt="Tessera logo">
 
 # Tessera
 
-Tessera — настольный редактор схем для Minecraft Java 26.4. Программа исполняет скрипты Starlark, показывает постройку в 3D и экспортирует файлы .schem в форматах Sponge v2 и v3.
+Tessera is a desktop editor for building **Minecraft Java Edition 26.4** schematics with Starlark. Write a script, inspect the result in 3D, and export a WorldEdit-compatible `.schem` file in Sponge v2 or v3 format.
 
-## Быстрый старт на Windows
+A single script can shape terrain, find a dry building site, raise a house, furnish its rooms, and connect the entrance to a path. Set a seed to reproduce a landscape while you experiment with the architecture.
 
-1. Откройте **Releases** и скачайте Tessera.exe из последнего выпуска.
-2. Запустите программу из папки, в которую можно сохранять настройки. Выберите Frostfall, Village, Riverside или чистый лист.
-3. Откройте «Настройки → Предпросмотр» и выберите свой JAR клиента для загрузки текстур и моделей.
+[Quick start](#quick-start) · [First script](#your-first-script) · [Examples](#example-scenes) · [Build from source](#build-from-source) · [Command line](#command-line)
 
-Выполняйте только проверенные скрипты. Большие сцены и циклы могут занять много памяти.
+## Quick start
 
-## Сборка
+1. On Windows x64, download `Tessera.exe` from the repository’s **Releases** page when a build is available, or [build it locally](#build-from-source). Run it from a writable folder so it can save your settings.
+2. Open the scene dropdown in the upper left and choose **Village**. Tessera builds the scene automatically.
+3. Change `floors=3` to `floors=2` in the eastern house definition. Press **Ctrl+Enter** to rebuild.
+4. Inspect the result, check the build log for warnings, then press **Ctrl+S** to export.
 
-Для Windows x64 установите Rust stable с MSVC, Visual Studio Build Tools с компонентами C++ и Windows SDK.
+The interface is currently in Russian. Under **Настройки → Экспорт** (Settings → Export), choose a filename, format, and optional WorldEdit folder. If you leave the folder unset, Tessera asks where to save each export.
+
+> **Save your script separately.** Ctrl+S exports the schematic. Each scene keeps its own draft in memory until you close the app. Copy any code you want to keep into a UTF-8 `.star` file.
+
+### Preview controls
+
+| Action | Control |
+| --- | --- |
+| Orbit | Left-drag |
+| Pan | Right-drag or middle-drag |
+| Zoom | Mouse wheel |
+| Reset the camera | Double-click the preview |
+| Switch layout | **Код** (Code), **Вместе** (Split), or **3D** |
+
+For textured previews, open **Настройки → Предпросмотр** (Settings → Preview) and select your Minecraft 26.4 client JAR. Tessera reads block models and textures locally. You can also load a resource pack ZIP or a folder of PNG textures. PNG folders use simplified geometry.
+
+## Your first script
+
+Select **Чистый лист** (Blank), paste the script below, and press **Ctrl+Enter**.
+
+```python
+terrain(-16, -16, 32, 32, base_y=2, amp=1.5, seed=19)
+
+home = house(
+    -6, -5, w=13, d=11, floors=2,
+    facing="south", wood="spruce",
+    mat="calcite", roof="deepslate_tile_stairs",
+    search=2,
+)
+
+furnish_center(home, "table")
+path([(home.cx, home.max_z + 2), (home.cx, 13)], width=3)
+```
+
+The house can shift up to two blocks along each horizontal axis to find a suitable site. The path uses the returned room’s center and southern edge, so it follows the entrance if the house moves. Set `search=0` to keep the exact coordinates.
+
+### Using an AI assistant
+
+Click **Копировать промпт** (Copy prompt) and paste the instructions into an AI assistant along with your build description. Review the generated Starlark, then paste it into Tessera. You can also read the [prompt and scripting reference](src/script/prompts/architect.txt) directly.
+
+Run only scripts you trust. Large loops and scenes can consume substantial memory. The validator checks block states and common construction problems, but you should still inspect the build in Minecraft.
+
+## Example scenes
+
+| Script | What to explore |
+| --- | --- |
+| [Frostfall](examples/frostfall.star) | A winter lodge with snow cover, ice crystals, and hanging copper lanterns |
+| [Village](examples/village.star) | Three houses with different roof styles and material palettes around a village green |
+| [Riverside](examples/riverside.star) | A custom cottage, watchtower, river crossing, and well plaza |
+
+## Build from source
+
+On Windows x64, install stable Rust with the MSVC toolchain, Visual Studio Build Tools with the C++ workload, and the Windows SDK. Run these commands from the repository root in PowerShell.
 
 ```powershell
 cargo test --locked
 cargo build --release --locked
+.\target\release\tessera.exe
 ```
 
-Исполняемый файл находится в `target/release/tessera.exe`.
+To include the client model loading test, set `TESSERA_TEST_JAR` to the full path of your own Java 26.4 client JAR before running the tests.
 
- Для запуска из корня проекта используйте `cargo run --release`.
-Сборка файла без окна выполняется командой `cargo run --release -- --build examples/frostfall.star frostfall.schem v3`. Укажите свободное имя выходного файла.
+## Command line
 
-## Работа с редактором
+Build a schematic without opening the editor. From the repository root, run the following command after building the release executable.
 
-Выберите пример или чистый лист в списке слева. Каждый пункт хранит свой черновик до выхода из программы. Ctrl+Enter собирает текущий код, Ctrl+S экспортирует результат. В настройках экспорта укажите имя и папку WorldEdit. Без папки приложение предложит выбрать файл при сохранении.
+```powershell
+.\target\release\tessera.exe --build examples/frostfall.star frostfall.schem v3
+```
 
-Для просмотра моделей откройте «Настройки → Предпросмотр» и выберите JAR клиента Minecraft. Из архива читаются модели и текстуры. Для папки PNG используются упрощённые формы. Текстуры игры в проект не включены.
+The last argument accepts `v2` or `v3` and defaults to `v3`. The output path must end in `.schem`. The CLI refuses to overwrite an existing file. Validation warnings appear on standard error and do not prevent export.
 
-## Структура
+## Project layout
 
-- `src/core/` — воксели, палитры, валидатор и экспорт. В `roads/` находится маршрутизация, в `data/` находятся реестры 26.4.
-- `src/world/` — архитектура, дома, рельеф и декор.
-- `src/script/` — Starlark DSL и системный промпт в `prompts/architect.txt`.
-- `src/ui/app/` — окно, меню и настройки. В `src/ui/preview/` находятся геометрия, камера и обработка моделей.
-- `examples/` — исходники встроенных сцен, подключаемые при сборке.
-- `config/tessera.cfg` — локальные настройки. У отдельного EXE папка config находится рядом с программой.
-- `schematics/` — локальные схемы. В `tools/` находятся вспомогательные скрипты.
+| Path | Contents |
+| --- | --- |
+| [src/core](src/core/) | Voxel storage, palettes, road planning, validation, and schematic export |
+| [src/world](src/world/) | Terrain, architecture, housing, and decoration |
+| [src/script](src/script/) | Starlark bindings and the AI prompt |
+| [src/ui](src/ui/) | Editor, settings, texture atlas, and 3D preview |
+| [examples](examples/) | Starlark scenes embedded at build time |
+| [tools](tools/) | Development utilities |
 
-## Проверка
+Local preferences are stored in `config/tessera.cfg` under the project root for Cargo builds or beside the standalone executable in its `config` folder.
 
-`cargo test` выполняет тесты. Чтобы дополнительно проверить загрузку моделей, задайте переменную окружения `TESSERA_TEST_JAR` с путём к клиентскому JAR 26.4.
+## Credits
 
-## Источники данных
+The Java 26.4 block state tables in [src/core/data](src/core/data/) are based on [misode/mcmeta](https://github.com/misode/mcmeta/tree/26.4-summary/blocks). Minecraft textures, models, and client files are not included.
 
-Таблицы состояний блоков в `src/core/data` подготовлены по [mcmeta для Java 26.4](https://github.com/misode/mcmeta/tree/26.4-summary/blocks). Модели и текстуры загружаются из локального архива пользователя.
-
-Tessera — независимый проект. Он не связан с Mojang или Microsoft и не является официальным продуктом Minecraft.
+Tessera is an independent project. It is not affiliated with or endorsed by Mojang or Microsoft.
