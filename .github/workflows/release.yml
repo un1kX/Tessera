@@ -26,12 +26,10 @@ jobs:
         run: |
           New-Item -ItemType Directory dist
           Copy-Item target/release/tessera.exe dist/Tessera.exe
-          $hash = (Get-FileHash dist/Tessera.exe -Algorithm SHA256).Hash.ToLowerInvariant()
-          "$hash  Tessera.exe" | Set-Content dist/SHA256SUMS.txt -Encoding ascii
       - uses: actions/upload-artifact@v4
         with:
           name: tessera-windows-x64
-          path: dist/
+          path: dist/Tessera.exe
           if-no-files-found: error
   release:
     needs: build
@@ -52,4 +50,4 @@ jobs:
           if ($env:GITHUB_REF_NAME -eq 'v0.1.1') {
             $options = @('--latest', '--notes', 'Tessera now has an English interface, including settings, tooltips, preview controls, and build messages. Download Tessera.exe for Windows x64.')
           }
-          gh release create "$env:GITHUB_REF_NAME" dist/Tessera.exe dist/SHA256SUMS.txt --repo "$env:GITHUB_REPOSITORY" --verify-tag --title "Tessera $env:GITHUB_REF_NAME" @options
+          gh release create "$env:GITHUB_REF_NAME" dist/Tessera.exe --repo "$env:GITHUB_REPOSITORY" --verify-tag --title "Tessera $env:GITHUB_REF_NAME" @options
