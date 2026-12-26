@@ -5,7 +5,7 @@ use crate::core::voxel::VoxelGrid;
 use crate::script::{dsl, prompt};
 use crate::ui::atlas::TextureAtlas;
 use crate::ui::highlight::highlight_starlark;
-use crate::ui::preview::{PreviewCamera, PreviewMesh, draw_preview};
+use crate::ui::preview::{GpuPreview, PreviewCamera, PreviewMesh, draw_preview};
 use eframe::egui::{
     self, Align, Button, Color32, CornerRadius, CursorIcon, FontId, Layout, Margin, RichText,
     Sense, Stroke, TextStyle,
@@ -68,6 +68,7 @@ pub struct TesseraApp {
     grid: Option<VoxelGrid>,
     atlas: TextureAtlas,
     mesh: PreviewMesh,
+    gpu: Option<GpuPreview>,
     camera: PreviewCamera,
     split_ratio: f32,
     scene: usize,
@@ -114,6 +115,7 @@ impl TesseraApp {
             grid: None,
             atlas: TextureAtlas::fallback(&cc.egui_ctx),
             mesh: PreviewMesh::empty(),
+            gpu: cc.gl.as_ref().and_then(GpuPreview::new),
             camera: PreviewCamera::default(),
             split_ratio: 0.46,
             show_settings: false,
@@ -584,6 +586,7 @@ impl TesseraApp {
                 draw_preview(
                     ui,
                     &self.mesh,
+                    self.gpu.as_ref(),
                     &self.atlas,
                     &mut self.camera,
                     fade_alpha,
@@ -596,6 +599,12 @@ impl TesseraApp {
 }
 
 impl eframe::App for TesseraApp {
+    fn on_exit(&mut self, gl: Option<&eframe::glow::Context>) {
+        if let (Some(gpu), Some(gl)) = (self.gpu.take(), gl) {
+            gpu.destroy(gl);
+        }
+    }
+
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.poll_compile(ctx);
         if ctx.input(|i| i.modifiers.ctrl && i.key_pressed(egui::Key::Enter)) {

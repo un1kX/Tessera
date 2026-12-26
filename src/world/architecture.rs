@@ -501,7 +501,9 @@ pub fn tower(
         }
     }
 
-    let ladder_z = cz - (rad - 1.5).floor().max(1.0) as i32;
+    // Match the integer shell actually built above, including half-block radii.
+    let wall_dist = (rad + 0.25).floor() as i32;
+    let ladder_z = cz - ((rad - 1.1).ceil() as i32 - 1);
     for y in (plinth_top + 1)..top_y {
         grid.set(cx, y, ladder_z, "minecraft:ladder[facing=south]");
     }
@@ -510,7 +512,9 @@ pub fn tower(
     while wy + 2 < top_y - 1 {
         for dir in Facing::ALL {
             let (nx, nz) = dir.normal();
-            let dist = rad.round() as i32;
+            // Keep the north wall solid behind the ladder.
+            if dir == Facing::North { continue; }
+            let dist = wall_dist;
             let (wx, wz) = (cx + nx * dist, cz + nz * dist);
             grid.set(wx, wy, wz, "minecraft:iron_bars");
             grid.set(wx, wy + 1, wz, "minecraft:iron_bars");
@@ -555,6 +559,9 @@ pub fn tower(
             }
         }
     }
+
+    grid.set(cx, top_y, ladder_z, "minecraft:ladder[facing=south]");
+    grid.set(cx, top_y, ladder_z - 1, &trim_solid);
 
     let st = style.trim().to_ascii_lowercase();
     let final_top = if st == "battlement" || st == "castle" || st == "keep" {

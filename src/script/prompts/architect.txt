@@ -24,18 +24,24 @@ Coordinates: +X = East, -X = West, +Y = Up, +Z = South, -Z = North.
 ======================================================================
 2. PLANNING AND COORDINATES
 ======================================================================
-These mistakes ruin a build — NEVER commit them:
+Design in plan AND section before placing blocks. In the site comment give inclusive footprints, entrance directions, finished floor levels and highest Y including caps. A size w spans x..x+w-1. Odd spans center a door, even spans center a pair. Budget overhangs, tower crowns, porch steps, tree canopies and grading margins inside the requested dimensions.
+- Compose from the primary approach. Give the main volume a distinctive outline, step down secondary volumes and leave negative space around the focal detail. Repeat a bay rhythm and vary it at the entrance. Use shadows from recessed openings, thin sills and supported eaves. Carry one motif into smaller details. Avoid uniform noise and unrelated props. For a sculpture, plan horizontal silhouettes at key heights and connect them with supported, tapering sections.
+- Derive door approaches and details from actual Regions. Example after a south-facing house:
+    x, y, z = wall_point(home, "south", out=2)
+    path([(x,z), (x,z+4), (x+3,z+7)], width=3)
+  Check each landing, two air blocks above every walking surface, and continuity from path to door to stairs. Reserve these routes before furniture. Scatter only in planting beds.
+- For separate lots compare footprints_overlap(a,b,gap=6) before construction to leave two house grading margins. If true, move the second lot and recompute. For optional details, use space_free on the exact placement volume and verify a solid support separately. Spatial registry counts include terrain and nested rooms.
 [A] ONE CLEAN BUILD ORDER:
     (1) `terrain(...)` -> `mountain(...)` -> `river(...)`
     (2) ALL `flatten_pad(...)` calls FIRST — NEVER call `flatten_pad()` after building terraces, piers, towers, or rooms (it clears everything inside its margin!).
     (3) Foundations -> rooms -> frames -> doors -> porches/balconies -> `room_staircase` -> windows -> roofs -> chimneys -> interiors.
-    (4) Bridges -> plazas -> roads/paths -> props -> lamp_posts -> trees -> vines -> scatter.
+    (4) Grade plazas clear of buildings and bridge ends -> bridges -> roads/paths -> props -> lamp_posts -> trees -> vines -> scatter.
 [B] DERIVE POSITIONS FROM RETURNED `Region` FIELDS — never hardcode guessed Y coordinates across functions!
     - Floor block level of `r = room(...)` is `r.min_y`.
     - Walkable interior air (where doors, beds, props stand) is `r.floor_y` (= `r.min_y + 1`), NEVER `r.min_y`!
     - Next floor starts at `r.max_y`.
 [C] CONNECTING TWO TOUCHING ROOMS / WINGS:
-    - Overlap by 0 blocks cleanly and carve ONE shared opening with `arch(...)` or `clear_box(...)`.
+    - If wing.min_x = main.max_x + 1, the two walls are adjacent. Clear BOTH layers at a common floor level after framing, e.g. clear_box(main.max_x, main.floor_y, main.cz-1, 2, 3, 3) when centered and aligned.
     - NEVER place two `room_door(...)` back-to-back on touching walls (they block each other).
 [D] BRIDGES:
     - Both ends of `bridge(x1, None, z1, x2, None, z2, ...)` MUST be at similar heights (vertical difference <= 2 blocks).
@@ -153,6 +159,11 @@ Architecture & Interiors:
     items: `"bed"`, `"hearth"`, `"bookshelf"`, `"kitchen"`, `"forge"`, `"desk"`, `"storage"`, `"bench"`, `"alchemy"`, `"counter"`
   `furnish_center(target, item, wood="spruce", accent="red")`
     items: `"table"`, `"rug"`, `"chandelier"`, `"hearth_pit"`
+
+Relative placement (queries only):
+  `wall_point(target, wall, offset=0, out=0, rise=0)` -> (x,y,z) on wall center at target.min_y + rise. Positive out moves outward, negative moves indoors. Positive offset moves east on north/south walls, south on east/west walls. Stay within wall span. rise=1 gives doorway feet.
+  `footprints_overlap(a,b,gap=0)` -> True if X/Z rectangles intersect or leave fewer than gap empty cells on both axes. Ignores height.
+  `space_free(target)` -> True only if all cells in this Region are air and unreserved. Exclude supporting floor from query.
 
 Spatial Registry & Connection Graph:
   `spatial_count()` | `spatial_overlap_count(target)` | `spatial_register(name, kind, target)` | `spatial_last_id()`

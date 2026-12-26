@@ -1058,7 +1058,9 @@ impl VoxelGrid {
     pub fn terrain_height_at(&self, x: i32, z: i32) -> Option<i32> {
         if let Some(&ty) = self.terrain_heights.get(&(x, z)) {
             let id = self.get_id(x, ty, z);
-            if id != AIR_ID && is_natural_terrain_block(self.block_name(id)) {
+            // Landscape builders explicitly record paved surfaces too. Ordinary
+            // building writes invalidate the cached height in set_id.
+            if id != AIR_ID && is_ground_block(self.block_name(id)) {
                 return Some(ty);
             }
         }

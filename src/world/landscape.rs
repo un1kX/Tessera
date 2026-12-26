@@ -406,7 +406,10 @@ pub fn river(
         let dist = d2.sqrt();
         let wobble = (fbm2(x as f64 * 0.11, z as f64 * 0.11, seed) - 0.5) * 1.6;
         let eff_d = (dist + wobble).max(0.0);
-        let cur_h = grid.height_at(x, z);
+        // Carve only existing columns. The end caps can extend beyond the map.
+        let Some(cur_h) = grid.height_at_opt(x, z) else {
+            continue;
+        };
         let clear_top = cur_h.max(water_y) + 6;
 
         if eff_d <= half_w {
@@ -972,6 +975,7 @@ pub fn path(grid: &mut VoxelGrid, points: &[(i32, i32)], width: f64, pal: &Palet
             }
         }
 
+        grid.record_terrain_height(x, z, y);
         if let Some(mat_name) = placed_mat {
             core_cols.insert((x, z), (y, mat_name));
         }
@@ -1945,9 +1949,9 @@ fn is_soil_block(name: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{bridge, cave, flatten_pad, mountain, path, river, terrain, tree};
+    use super::{bridge, cave, flatten_pad, mountain, path, plaza, prop, river, terrain, tree};
     use crate::core::palette::Palette;
-    use crate::core::voxel::{Region, VoxelGrid};
+    use crate::core::voxel::{Facing, Region, VoxelGrid};
 
     fn flat_grass() -> VoxelGrid {
         let mut grid = VoxelGrid::new();
@@ -1996,6 +2000,19 @@ mod tests {
         flatten_pad(&mut grid, -2, -2, 5, 5, Some(3), 4, &surf, &sub, &stone);
         assert_eq!(grid.get(0, 3, 0), "minecraft:grass_block");
         assert_eq!(grid.get(10, 0, 10), "minecraft:water");
+    }
+
+    #[test]
+    fn paving_stays_at_grade_when_crossed_or_furnished() {
+        let mut grid = flat_grass();
+        let paving = Palette::single("stone_bricks");
+        plaza(&mut grid, 0, 0, 5., Some(0), 2, &paving, None);
+        assert_eq!(grid.terrain_height_at(0, 0), Some(0));
+        path(&mut grid, &[(-5, 0), (5, 0)], 3., &Palette::single("cobblestone"), 3);
+        assert_eq!(grid.get(0, 0, 0), "minecraft:cobblestone");
+        assert_eq!(grid.terrain_height_at(0, 0), Some(0));
+        prop(&mut grid, 0, 0, "well", None, Facing::East, "oak", "blue");
+        assert_eq!(grid.get(0, 1, 0), "minecraft:water");
     }
 
     #[test]

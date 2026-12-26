@@ -156,6 +156,9 @@ fn is_builtin(w: &str) -> bool {
         "palette_mix"
             | "palette_gradient"
             | "region"
+            | "wall_point"
+            | "footprints_overlap"
+            | "space_free"
             // Spatial & connection graph
             | "spatial_count"
             | "spatial_overlap_count"

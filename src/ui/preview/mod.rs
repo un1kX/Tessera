@@ -1,4 +1,7 @@
+mod gpu;
 mod models;
+pub use gpu::GpuPreview;
+use std::sync::Arc;
 const DIRS: [([i32; 3], [f32; 3], [[f32; 3]; 4], f32, [i32; 3], [i32; 3]); 6] = [
     (
         [0, 1, 0],
@@ -122,7 +125,7 @@ struct FaceQuad {
 }
 
 pub struct PreviewMesh {
-    faces: Vec<FaceQuad>,
+    faces: Arc<Vec<FaceQuad>>,
     radius: f32,
     grid_y: f32,
     grid_extent: i32,
@@ -131,7 +134,7 @@ pub struct PreviewMesh {
 impl PreviewMesh {
     pub fn empty() -> Self {
         Self {
-            faces: Vec::new(),
+            faces: Arc::default(),
             radius: 12.0,
             grid_y: 0.0,
             grid_extent: 8,
@@ -189,7 +192,7 @@ impl PreviewMesh {
             .iter()
             .map(|name| is_full_opaque_occluder(name))
             .collect();
-        let mut faces = Vec::with_capacity(grid.cells.len() * 2);
+        let mut faces = Vec::with_capacity(grid.cells.len().min(65536));
         for (&(x, y, z), &id) in &grid.cells {
             let (ref boxes, is_full_cube, water, ref face_materials, ref detail) =
                 materials[id as usize];
@@ -270,7 +273,7 @@ impl PreviewMesh {
         }
         let grid_extent = bounds.width().max(bounds.depth()).max(12) / 2 + 4;
         Self {
-            faces,
+            faces: Arc::new(faces),
             radius,
             grid_y: bounds.min_y as f32 - cy,
             grid_extent,
@@ -862,6 +865,7 @@ impl Default for PreviewCamera {
 pub fn draw_preview(
     ui: &mut Ui,
     mesh: &PreviewMesh,
+    gpu: Option<&GpuPreview>,
     atlas: &TextureAtlas,
     cam: &mut PreviewCamera,
     fade_alpha: f32,
@@ -964,69 +968,88 @@ pub fn draw_preview(
             Color32::from_rgb(128, 134, 146),
         );
     } else if !mesh.faces.is_empty() {
-        let mut projected: Vec<(f32, [Pos2; 4], [[f32; 2]; 4], Color32)> =
-            Vec::with_capacity(mesh.faces.len() / 2);
         let dim = if is_compiling {
             0.58
         } else {
             fade_alpha.clamp(0.2, 1.0)
         };
-        for f in &mesh.faces {
-            let dot =
-                f.normal[0] * view_dir[0] + f.normal[1] * view_dir[1] + f.normal[2] * view_dir[2];
-            if dot <= -0.02 {
-                continue;
+        let count = if let Some(gpu) = gpu {
+            gpu.paint(
+                &painter,
+                rect,
+                atlas.texture.id(),
+                mesh,
+                cam,
+                right,
+                up,
+                view_dir,
+                scale,
+                dim,
+            );
+            mesh.faces.len()
+        } else {
+            let mut projected = Vec::with_capacity(mesh.faces.len() / 2);
+            for f in mesh.faces.iter() {
+                let dot = f.normal[0] * view_dir[0]
+                    + f.normal[1] * view_dir[1]
+                    + f.normal[2] * view_dir[2];
+                if dot <= -0.02 {
+                    continue;
+                }
+                let depth = f.center[0] * view_dir[0]
+                    + f.center[1] * view_dir[1]
+                    + f.center[2] * view_dir[2];
+                let pts = [
+                    project(f.corners[0]),
+                    project(f.corners[1]),
+                    project(f.corners[2]),
+                    project(f.corners[3]),
+                ];
+                let col = if dim < 0.99 {
+                    Color32::from_rgba_unmultiplied(
+                        f.color.r(),
+                        f.color.g(),
+                        f.color.b(),
+                        (f.color.a() as f32 * dim) as u8,
+                    )
+                } else {
+                    f.color
+                };
+                projected.push((depth, pts, f.uv, col));
             }
-            let depth =
-                f.center[0] * view_dir[0] + f.center[1] * view_dir[1] + f.center[2] * view_dir[2];
-            let pts = [
-                project(f.corners[0]),
-                project(f.corners[1]),
-                project(f.corners[2]),
-                project(f.corners[3]),
-            ];
-            let col = if dim < 0.99 {
-                Color32::from_rgba_unmultiplied(
-                    f.color.r(),
-                    f.color.g(),
-                    f.color.b(),
-                    (f.color.a() as f32 * dim) as u8,
-                )
-            } else {
-                f.color
-            };
-            projected.push((depth, pts, f.uv, col));
-        }
-        projected.sort_unstable_by(|a, b| a.0.total_cmp(&b.0));
-        let mut gpu_mesh = Mesh::with_texture(atlas.texture.id());
-        gpu_mesh.vertices.reserve(projected.len() * 4);
-        gpu_mesh.indices.reserve(projected.len() * 6);
-        for &(_, pts, uv, color) in &projected {
-            let base = gpu_mesh.vertices.len() as u32;
-            let uvs = uv.map(|[u, v]| Pos2::new(u, v));
-            for i in 0..4 {
-                gpu_mesh.vertices.push(Vertex {
-                    pos: pts[i],
-                    uv: uvs[i],
-                    color,
-                });
+            projected.sort_unstable_by(|a, b| a.0.total_cmp(&b.0));
+            let mut gpu_mesh = Mesh::with_texture(atlas.texture.id());
+            gpu_mesh.vertices.reserve(projected.len() * 4);
+            gpu_mesh.indices.reserve(projected.len() * 6);
+            for &(_, pts, uv, color) in &projected {
+                let base = gpu_mesh.vertices.len() as u32;
+                let uvs = uv.map(|[u, v]| Pos2::new(u, v));
+                for i in 0..4 {
+                    gpu_mesh.vertices.push(Vertex {
+                        pos: pts[i],
+                        uv: uvs[i],
+                        color,
+                    });
+                }
+                gpu_mesh.indices.extend_from_slice(&[
+                    base,
+                    base + 1,
+                    base + 2,
+                    base,
+                    base + 2,
+                    base + 3,
+                ]);
             }
-            gpu_mesh.indices.extend_from_slice(&[
-                base,
-                base + 1,
-                base + 2,
-                base,
-                base + 2,
-                base + 3,
-            ]);
-        }
-        painter.add(Shape::mesh(gpu_mesh));
-        if cam.show_edges {
-            let edge_stroke = Stroke::new(0.5_f32, Color32::from_rgba_unmultiplied(0, 0, 0, 32));
-            for &(_, pts, _, _) in &projected {
-                painter.add(Shape::closed_line(pts.to_vec(), edge_stroke));
+            painter.add(Shape::mesh(gpu_mesh));
+            if cam.show_edges {
+                let edge_stroke =
+                    Stroke::new(0.5_f32, Color32::from_rgba_unmultiplied(0, 0, 0, 32));
+                for &(_, pts, _, _) in &projected {
+                    painter.add(Shape::closed_line(pts.to_vec(), edge_stroke));
+                }
             }
-        }
+            projected.len()
+        };
         let tex_tag = if atlas.lookup.count > 0 && cam.use_textures {
             format!("Textures ({})", atlas.lookup.count)
         } else {
@@ -1034,8 +1057,7 @@ pub fn draw_preview(
         };
         let hud = format!(
             "Left drag to orbit   ·   Right drag to pan   ·   Scroll to zoom   ·   {}   ·   {} faces",
-            tex_tag,
-            projected.len()
+            tex_tag, count
         );
         painter.text(
             rect.left_bottom() + egui::vec2(12.0, -10.0),

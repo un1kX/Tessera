@@ -4,13 +4,15 @@
 
 Tessera is a desktop editor for building **Minecraft Java Edition 26.4** schematics with Starlark. Write a script, inspect the result in 3D, and export a WorldEdit-compatible `.schem` file in Sponge v2 or v3 format.
 
-A single script can shape terrain, find a dry building site, raise a house, furnish its rooms, and connect the entrance to a path. Set a seed to reproduce a landscape while you experiment with the architecture.
+**[Download Tessera.exe for Windows x64](https://github.com/Un1kX/Tessera/releases/latest/download/Tessera.exe)** · [Release notes](https://github.com/Un1kX/Tessera/releases/latest)
+
+![Frostfall in Tessera, with the Starlark editor and textured 3D preview side by side](assets/editor.png)
 
 [Quick start](#quick-start) · [First script](#your-first-script) · [Examples](#example-scenes) · [Build from source](#build-from-source) · [Command line](#command-line)
 
 ## Quick start
 
-1. On Windows x64, download `Tessera.exe` from the repository’s **Releases** page when a build is available, or [build it locally](#build-from-source). Run it from a writable folder so it can save your settings.
+1. Download [Tessera.exe](https://github.com/Un1kX/Tessera/releases/latest/download/Tessera.exe) for Windows x64 or [build it locally](#build-from-source). Run it from a writable folder so it can save your settings.
 2. Open the scene dropdown in the upper left and choose **Village**. Tessera builds the scene automatically.
 3. Change `floors=3` to `floors=2` in the eastern house definition. Press **Ctrl+Enter** to rebuild.
 4. Inspect the result, check the build log for warnings, then press **Ctrl+S** to export.
@@ -31,6 +33,8 @@ Under **Settings → Export**, choose a filename, format, and optional WorldEdit
 
 For textured previews, open **Settings → Preview** and select your Minecraft 26.4 client JAR. Tessera reads block models and textures locally. You can also load a resource pack ZIP or a folder of PNG textures. PNG folders use simplified geometry.
 
+Preview uses an OpenGL 3.3 shader and keeps the mesh on the GPU between camera movements. If the shader is unavailable, Tessera falls back to CPU projection. Overlapping translucent surfaces can blend in a different order than in Minecraft.
+
 ## Your first script
 
 Select **Blank**, paste the script below, and press **Ctrl+Enter**.
@@ -46,10 +50,15 @@ home = house(
 )
 
 furnish_center(home, "table")
-path([(home.cx, home.max_z + 2), (home.cx, 13)], width=3)
+x, y, z = wall_point(home, "south", out=2)
+path([(x, z), (x, 13)], width=3)
 ```
 
 The house can shift up to two blocks along each horizontal axis to find a suitable site. The path uses the returned room’s center and southern edge, so it follows the entrance if the house moves. Set `search=0` to keep the exact coordinates.
+
+Use `wall_point(room, wall, offset=0, out=0, rise=0)` to position details relative to a wall. It starts at the wall center on the floor block. Positive offsets move east along north/south walls and south along east/west walls. Positive `out` moves outside, and `rise=1` reaches the first air block.
+
+Use `footprints_overlap(a, b, gap=3)` to check two regions in plan before building. It returns true if the lots intersect or have fewer than three empty cells between them on both axes. For details inside a finished room, `space_free(region(x,y,z,1,2,1))` checks two cells for blocks and reservations. Check the floor separately.
 
 ### Using an AI assistant
 
@@ -61,9 +70,9 @@ Run only scripts you trust. Large loops and scenes can consume substantial memor
 
 | Script | What to explore |
 | --- | --- |
-| [Frostfall](examples/frostfall.star) | A winter lodge with snow cover, ice crystals, and hanging copper lanterns |
-| [Village](examples/village.star) | Three houses with different roof styles and material palettes around a village green |
-| [Riverside](examples/riverside.star) | A custom cottage, watchtower, river crossing, and well plaza |
+| [Frostfall](examples/frostfall.star) | A winter lodge with twin paths around an ice sculpture and a lantern gate |
+| [Village](examples/village.star) | Three furnished homes, two market stalls and a path around the village well |
+| [Riverside](examples/riverside.star) | A terraced cottage and watchtower overlooking an arched bridge and market |
 
 ## Build from source
 

@@ -923,6 +923,75 @@ fn register_dsl(builder: &mut GlobalsBuilder) {
         Ok(alloc_region(eval.heap(), r))
     }
 
+    // Tangent matches room_door/window offsets, including even and negative lots.
+    fn wall_point<'v>(
+        target: Value<'v>,
+        wall: &str,
+        #[starlark(default = 0)] offset: i32,
+        #[starlark(default = 0)] out: i32,
+        #[starlark(default = 0)] rise: i32,
+        eval: &mut Evaluator<'v, '_>,
+    ) -> starlark::Result<(i32, i32, i32)> {
+        let r = unpack_region(target, eval.heap())?;
+        let side = parse_facing(wall)?;
+        let (nx, nz) = side.normal();
+        let (tx, tz) = side.tangent();
+        let x = match side {
+            Facing::East => r.max_x,
+            Facing::West => r.min_x,
+            _ => r.center_x(),
+        };
+        let z = match side {
+            Facing::South => r.max_z,
+            Facing::North => r.min_z,
+            _ => r.center_z(),
+        };
+        let x = x.saturating_add(tx * offset);
+        let z = z.saturating_add(tz * offset);
+        if !(r.min_x..=r.max_x).contains(&x) || !(r.min_z..=r.max_z).contains(&z) {
+            return Err(dsl_err(format!("Offset {offset} outside {wall} wall")));
+        }
+        let x = x.saturating_add(nx.saturating_mul(out));
+        let z = z.saturating_add(nz.saturating_mul(out));
+        let y = r.min_y.saturating_add(rise);
+        checked_region(x, y, z, 1, 1, 1)?;
+        Ok((x, y, z))
+    }
+
+    fn footprints_overlap<'v>(
+        a: Value<'v>,
+        b: Value<'v>,
+        #[starlark(default = 0)] gap: i32,
+        eval: &mut Evaluator<'v, '_>,
+    ) -> starlark::Result<bool> {
+        if gap < 0 {
+            return Err(dsl_err("gap must be non-negative"));
+        }
+        let a = unpack_region(a, eval.heap())?;
+        let b = unpack_region(b, eval.heap())?;
+        Ok(a.max_x.saturating_add(gap) >= b.min_x
+            && b.max_x.saturating_add(gap) >= a.min_x
+            && a.max_z.saturating_add(gap) >= b.min_z
+            && b.max_z.saturating_add(gap) >= a.min_z)
+    }
+
+    fn space_free<'v>(target: Value<'v>, eval: &mut Evaluator<'v, '_>) -> starlark::Result<bool> {
+        let r = unpack_region(target, eval.heap())?;
+        checked_region(r.min_x, r.min_y, r.min_z, r.width(), r.height(), r.depth())?;
+        with_state(eval, |s| {
+            for y in r.min_y..=r.max_y {
+                for x in r.min_x..=r.max_x {
+                    for z in r.min_z..=r.max_z {
+                        if !s.grid.is_air(x, y, z) || s.grid.is_reserved(x, y, z) {
+                            return false;
+                        }
+                    }
+                }
+            }
+            true
+        })
+    }
+
     fn spatial_count<'v>(eval: &mut Evaluator<'v, '_>) -> starlark::Result<i32> {
         with_state(eval, |s| s.spatial.len().min(i32::MAX as usize) as i32)
     }
@@ -2932,6 +3001,26 @@ path([(-10, 0), (-4, 4), (4, -4), (10, 0)], width=3.0, mat="cobblestone", seed=7
     }
 
     #[test]
+    fn relative_layout_and_clearance() {
+        let code = r#"
+r = region(-10,3,-8,6,5,4)
+for side, expected in [("north",(-7,4,-10)),("south",(-7,4,-3)),("west",(-12,4,-6)),("east",(-3,4,-6))]:
+    if wall_point(r,side,offset=1,out=2,rise=1) != expected:
+        fail(side)
+a = region(-3,20,-7,3,1,1)
+if footprints_overlap(r,a,gap=1) or not footprints_overlap(r,a,gap=2):
+    fail("gap")
+if not space_free(a):
+    fail("empty")
+set_block(-1,20,-7,"stone")
+if space_free(a):
+    fail("occupied")
+"#;
+        eval_script(code, None).unwrap();
+        assert!(eval_script("wall_point(region(0,0,0,3,3,3),'north',offset=2)", None).is_err());
+    }
+
+    #[test]
     fn frostfall_scene() {
         let out = eval_script(crate::script::prompt::DEFAULT_SCRIPT, None).unwrap();
         assert!(
@@ -2939,6 +3028,12 @@ path([(-10, 0), (-4, 4), (4, -4), (10, 0)], width=3.0, mat="cobblestone", seed=7
             "{:?}",
             out.validation_errors
         );
+        for x in [-4, 4] {
+            assert!(out.grid.is_air(x, 3, 6) && out.grid.is_air(x, 4, 6));
+        }
+        for z in 13..=17 {
+            assert!(out.grid.is_air(0, 3, z) && out.grid.is_air(0, 4, z));
+        }
         for id in [
             "ice_crystal",
             "snow",
@@ -2963,6 +3058,29 @@ path([(-10, 0), (-4, 4), (4, -4), (10, 0)], width=3.0, mat="cobblestone", seed=7
     fn riverside_scene() {
         let out = eval_script(crate::script::prompt::RIVERSIDE_SCRIPT, None).unwrap();
         assert!(out.grid.cells.len() > 30000);
+        assert_eq!(out.grid.bounds().unwrap().width(), 69);
+        assert_eq!(out.grid.get(-10, 3, 22), "minecraft:water");
+        let grid = &out.grid;
+        assert!(grid.get(15, 5, -10).contains("spruce_door"));
+        for z in -9..=-8 {
+            assert!(grid.is_air(15, 5, z) && grid.is_air(15, 6, z));
+        }
+        // A ladder needs a continuous solid back and a hole through the top deck.
+        for y in 5..=17 {
+            assert!(grid.get(15, y, -15).contains("ladder"), "ladder at {y}");
+            let back = grid.get(15, y, -16);
+            assert!(!grid.is_air(15, y, -16) && !back.contains("bars"), "{back}");
+        }
+        for z in 0..=16 {
+            let deck = (1..=5)
+                .rev()
+                .find(|&y| grid.get(0, y, z).contains("spruce_"))
+                .unwrap();
+            assert!(
+                grid.is_air(0, deck + 1, z) && grid.is_air(0, deck + 2, z),
+                "bridge at {z}"
+            );
+        }
         assert!(
             out.validation_errors.is_empty(),
             "{:?}",
@@ -3034,6 +3152,16 @@ house(-4,-4,9,9,search=20)
             out.validation_errors
         );
         assert_eq!(out.grid.door_cells().len(), 3);
+        assert_eq!(out.grid.get(0, 3, 0), "minecraft:water");
+        for x in [-13, 13] {
+            assert!(out.grid.get(x, 3, 5).contains("barrel"));
+        }
+        for (x, z) in [(0, 4), (0, -4), (-4, 0), (4, 0)] {
+            assert!(
+                out.grid.is_air(x, 3, z) && out.grid.is_air(x, 4, z),
+                "well path {x},{z}"
+            );
+        }
         assert!(
             out.logs
                 .iter()
