@@ -1,18 +1,27 @@
-<img src="assets/tessera.png" width="88" alt="Tessera logo">
+# <img src="assets/tessera.png" width="42" align="middle" alt=""> Tessera
 
-# Tessera
+Build **Minecraft Java Edition 26.4** schematics in Starlark. Preview your script in 3D and export a WorldEdit-compatible `.schem` file in Sponge v2 or v3 format.
 
-Tessera is a desktop editor for building **Minecraft Java Edition 26.4** schematics with Starlark. Write a script, inspect the result in 3D, and export a WorldEdit-compatible `.schem` file in Sponge v2 or v3 format.
+**[Download Tessera.exe for Windows x64](https://github.com/un1kX/Tessera/releases/latest/download/Tessera.exe)** · [Release notes](https://github.com/un1kX/Tessera/releases/latest) · [Quick start](#quick-start) · [Examples](#example-scenes) · [Build from source](#build-from-source) · [CLI](#command-line)
 
-**[Download Tessera.exe for Windows x64](https://github.com/Un1kX/Tessera/releases/latest/download/Tessera.exe)** · [Release notes](https://github.com/Un1kX/Tessera/releases/latest)
+## From Tessera to Minecraft
 
-![Frostfall in Tessera, with the Starlark editor and textured 3D preview side by side](assets/editor.png)
+**431,166 blocks** · 200 × 65 × 200 · 1,121 lines of Starlark
 
-[Quick start](#quick-start) · [First script](#your-first-script) · [Examples](#example-scenes) · [Build from source](#build-from-source) · [Command line](#command-line)
+[![Tessera split view showing the Starlark code for the armillary sphere and a 3D preview of the entire walled garden](assets/showcase/editor.webp)](assets/showcase/editor.webp)
+
+In Minecraft, the paths lead from the four domed towers to a golden armillary sphere above the central plaza.
+
+[![Aerial view of the plaza in Minecraft with copper domes, tree-lined paths and the golden sphere](assets/showcase/panorama.webp)](assets/showcase/panorama.webp)
+
+<p align="center">
+  <a href="assets/showcase/armillary.webp"><img src="assets/showcase/armillary.webp" width="49%" alt="The golden armillary sphere above the central arch, seen from the main path"></a>
+  <a href="assets/showcase/garden.webp"><img src="assets/showcase/garden.webp" width="49%" alt="A flowering cherry tree over a lily pond beside the garden steps"></a>
+</p>
 
 ## Quick start
 
-1. Download [Tessera.exe](https://github.com/Un1kX/Tessera/releases/latest/download/Tessera.exe) for Windows x64 or [build it locally](#build-from-source). Run it from a writable folder so it can save your settings.
+1. Download [Tessera.exe](https://github.com/un1kX/Tessera/releases/latest/download/Tessera.exe) for Windows x64 or [build it locally](#build-from-source). Run it from a writable folder so it can save your settings.
 2. Open the scene dropdown in the upper left and choose **Village**. Tessera builds the scene automatically.
 3. Change `floors=3` to `floors=2` in the eastern house definition. Press **Ctrl+Enter** to rebuild.
 4. Inspect the result, check the build log for warnings, then press **Ctrl+S** to export.
@@ -70,7 +79,7 @@ Run only scripts you trust. Large loops and scenes can consume substantial memor
 
 | Script | What to explore |
 | --- | --- |
-| [Frostfall](examples/frostfall.star) | A winter lodge with twin paths around an ice sculpture and a lantern gate |
+| [Frostfall](examples/frostfall.star) | A winter lodge with twin paths around an ice sculpture and a lantern gate · [Editor view](assets/editor.png) |
 | [Village](examples/village.star) | Three furnished homes, two market stalls and a path around the village well |
 | [Riverside](examples/riverside.star) | A terraced cottage and watchtower overlooking an arched bridge and market |
 
