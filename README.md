@@ -1,5 +1,17 @@
 # <img src="assets/tessera.png" width="42" align="middle" alt=""> Tessera
 
+> **Development of the public version of Tessera is on hold.**
+>
+> In my view, the latest Tessera model can create builds on par with those of the best professional Minecraft builders. I believe releasing it publicly would be risky.
+>
+> You can buy the latest version directly from me for **$150**. Message me on Discord at `@un1corn1`.
+>
+> **Разработка публичной версии Tessera приостановлена.**
+>
+> На мой взгляд, новая модель Tessera создаёт постройки на уровне лучших профессиональных билдеров Minecraft. Считаю, что выкладывать её в открытый доступ рискованно.
+>
+> Купить последнюю версию можно у меня лично за **$150**. Напишите мне в Discord — `@un1corn1`.
+
 Build **Minecraft Java Edition 26.4** schematics in Starlark. Preview your script in 3D and export a WorldEdit-compatible `.schem` file in Sponge v2 or v3 format.
 
 **[Download Tessera.exe for Windows x64](https://github.com/un1kX/Tessera/releases/latest/download/Tessera.exe)** · [Release notes](https://github.com/un1kX/Tessera/releases/latest) · [Quick start](#quick-start) · [Examples](#example-scenes) · [Build from source](#build-from-source) · [CLI](#command-line)
